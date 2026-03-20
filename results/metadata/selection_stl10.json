@@ -1,0 +1,17 @@
+{
+  "strategy": "random_sample",
+  "dataset_size": 8000,
+  "selected_size": 200,
+  "categories": [
+    "airplane",
+    "bird",
+    "car",
+    "cat",
+    "deer",
+    "dog",
+    "horse",
+    "monkey",
+    "ship",
+    "truck"
+  ]
+}

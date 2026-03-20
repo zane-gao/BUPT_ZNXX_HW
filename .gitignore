@@ -1,0 +1,30 @@
+# Dataset and local experiment outputs
+data/
+results_smoke_local/
+results_smoke_local2/
+results_smoke_skill/
+
+# Python cache
+__pycache__/
+**/__pycache__/
+*.pyc
+
+# LaTeX build artifacts
+docs/paper.aux
+docs/paper.bbl
+docs/paper.blg
+docs/paper.fdb_latexmk
+docs/paper.fls
+docs/paper.log
+docs/paper.out
+docs/paper.xdv
+
+# Extra infographic variants and review logs
+results/figures/infographics/*_review_log.json
+results/figures/infographics/*_v1.png
+results/figures/infographics/*_v2.png
+results/figures/infographics/*_v2_v1.png
+
+# OS files
+Thumbs.db
+.DS_Store

@@ -1,0 +1,33 @@
+{
+  "strategy": "stratified_overlap_subset",
+  "dataset_size": 8677,
+  "selected_size": 120,
+  "categories": [
+    "airplanes",
+    "butterfly",
+    "cellphone",
+    "dalmatian",
+    "dolphin",
+    "electric_guitar",
+    "elephant",
+    "flamingo",
+    "grand_piano",
+    "helicopter",
+    "laptop",
+    "pizza"
+  ],
+  "per_category_counts": {
+    "airplanes": 10,
+    "butterfly": 10,
+    "cellphone": 10,
+    "dalmatian": 10,
+    "dolphin": 10,
+    "electric_guitar": 10,
+    "elephant": 10,
+    "flamingo": 10,
+    "grand_piano": 10,
+    "helicopter": 10,
+    "laptop": 10,
+    "pizza": 10
+  }
+}

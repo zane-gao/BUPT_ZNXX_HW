@@ -1,0 +1,455 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{setspace}
+\usepackage[super,sort&compress]{natbib}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{fontspec}
+
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont{Consolas}
+
+\geometry{margin=2.5cm}
+\setstretch{1.05}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.15em}
+\setlength{\emergencystretch}{2em}
+\graphicspath{{../results/figures/}{../results/figures/infographics/}{../results/figures/cases/}}
+\hypersetup{hidelinks}
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  labelsep=period
+}
+\captionsetup[subfigure]{
+  font=small,
+  labelformat=simple,
+  labelsep=space
+}
+\renewcommand{\thesubfigure}{(\alph{subfigure})}
+\setcounter{secnumdepth}{0}
+
+\ctexset{
+  section = {
+    format = \Large\bfseries,
+    beforeskip = 0.8ex,
+    afterskip = 0.4ex
+  },
+  subsection = {
+    format = \normalsize\bfseries,
+    beforeskip = 0.5ex,
+    afterskip = 0.3ex
+  }
+}
+
+\newcounter{appsec}
+\newcommand{\appsection}[1]{%
+  \FloatBarrier
+  \par\medskip
+  \stepcounter{appsec}%
+  \setcounter{figure}{0}%
+  \setcounter{table}{0}%
+  \renewcommand{\thefigure}{\Alph{appsec}\arabic{figure}}%
+  \renewcommand{\thetable}{\Alph{appsec}\arabic{table}}%
+  \section*{附录 \Alph{appsec}. #1}%
+}
+
+\title{\textbf{预训练卷积网络在跨数据集语义迁移中的能力差异}\\[0.4em]\large 基于 STL-10 与 Caltech-101 的系统比较}
+\author{高展沛\\[0.3em]\normalsize 学号：2023212036}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+大规模视觉预训练已经成为现代图像识别系统的默认起点，但当模型不经过目标数据集微调而直接迁移时，不同卷积架构是否仍能稳定保持语义识别能力，仍缺少兼顾工程复现与结果解释的统一比较。本文基于 \texttt{torchvision} 的 AlexNet、VGG16、ResNet18 与 MobileNetV2，在统一的 CPU 环境下对 STL-10 与 Caltech-101 进行直接推理。考虑到目标标签空间与 ImageNet 并不完全重合，本文使用近似语义 \textsc{Top-1}/\textsc{Top-5} 命中率替代严格监督准确率，并联合分析参数量、推理延迟、置信度间隔、类别难度与模型分歧。结果表明，MobileNetV2 以 53.75\% 的近似语义 \textsc{Top-1} 命中率和 80.31\% 的 \textsc{Top-5} 命中率取得整体最佳迁移表现，ResNet18 在置信度区分与模型一致性上更为稳健，AlexNet 保持最低平均延迟 30.90\,ms，而 VGG16 则以较高计算代价提供了稳定的深层纯卷积基线。跨数据集比较显示，STL-10 整体更易于直接迁移，而 Caltech-101 中 dolphin 与 helicopter 等类别暴露出明显的 ImageNet 先验偏置。上述结果说明，在不微调条件下，架构设计对“语义可迁移性”与“部署效率”会产生不同方向的影响。
+\end{abstract}
+
+\section*{引言}
+
+ImageNet 数据库及其大规模视觉识别挑战显著推动了现代视觉表征学习的发展\cite{deng2009imagenet,russakovsky2015imagenet}。从 AlexNet\cite{krizhevsky2012imagenet} 开始，深层卷积网络逐渐成为图像分类、检测与迁移学习的基础骨架；随后 VGG\cite{simonyan2014very}、ResNet\cite{he2016deep} 与 MobileNetV2\cite{sandler2018mobilenetv2} 分别在深层堆叠、残差连接与轻量化设计方面给出了不同的结构答案。对于实际教学场景和轻量工程场景而言，研究者经常首先依赖这些现成预训练权重来判断一个模型是否具备“开箱即用”的迁移能力。
+
+然而，直接迁移并不等同于标准监督分类。目标数据集的标签集合往往并不与 ImageNet 一一对应，模型的高置信输出也可能更多反映预训练阶段形成的类别先验，而非真实任务语义本身。已有研究指出，更强的 ImageNet 表现通常有助于下游迁移\cite{kornblith2019better}，但这种关系如何体现为速度、置信度和结构偏好的联合变化，在日常可复现实验中仍缺乏直观证据。
+
+本文因此选择四种代表性卷积架构，在 STL-10\cite{coates2011analysis} 与 Caltech-101\cite{fei2006oneshot} 上构建统一的直接推理评测流程。与常见课程报告不同，本文并不把实验组织为“模型逐个跑完”的流水线记录，而是聚焦三个问题：第一，哪种架构在不微调时更能保持近似语义识别能力；第二，这种优势是否会以更高延迟或更大模型为代价；第三，模型间的一致性和错误模式能否揭示其表征偏好。
+
+为回答上述问题，本文做出三点具体设计。其一，统一采用官方预训练权重与对应预处理，避免人为数据变换混入结构比较；其二，针对标签空间不完全重合的问题，使用近似语义命中率代替严格准确率；其三，联合导出主结果图、类别热图、分歧案例与结构画像图，以便从定量和定性两个维度解释迁移现象。图~\ref{fig:arch-comparison} 与表~\ref{tab:model-profile} 给出了本文所比较的模型谱系与基础属性。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.94\linewidth]{model_architecture_comparison.png}
+\caption{\textbf{四种预训练卷积网络形成了从经典卷积到轻量移动架构的对照谱系。} 该结构总览图汇总了 AlexNet、VGG16、ResNet18 与 MobileNetV2 的主干阶段、参数量、推理延迟及近似语义表现，用于界定后续比较的结构背景。图中数值来自本文统一的 CPU 评测流程。}
+\label{fig:arch-comparison}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{参与比较的四种预训练模型覆盖了不同的结构设计取向。} 参数量与单图平均延迟来自 \texttt{results/tables/model\_profile.csv}。}
+\label{tab:model-profile}
+\scriptsize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{1.9cm} >{\raggedright\arraybackslash}p{2.4cm} >{\centering\arraybackslash}p{1.6cm} >{\centering\arraybackslash}p{1.8cm} X}
+\toprule
+模型 & 结构族 & 参数量 / M & 延迟 / ms & 核心设计 \\
+\midrule
+AlexNet & Classic CNN & 61.10 & 30.90 & 大卷积核、浅层卷积堆叠与全连接分类头，代表早期卷积网络范式。 \\
+VGG16 & Deep Plain CNN & 138.36 & 196.27 & 五段 3$\times$3 卷积堆叠，结构规整但参数与计算代价较高。 \\
+ResNet18 & Residual Network & 11.69 & 58.88 & 残差连接缓解深层退化，兼顾训练稳定性与部署成本。 \\
+MobileNetV2 & Mobile CNN & 3.50 & 85.44 & 倒残差与深度可分离卷积强调轻量化，是典型移动端设计。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+
+\section*{结果}
+
+\subsection*{整体迁移表现与部署成本之间存在明确权衡}
+
+总体结果见表~\ref{tab:overall-results} 与图~\ref{fig:overall-tradeoff}。如果以近似语义 \textsc{Top-1} 命中率作为首要指标，MobileNetV2 取得了四个模型中的最高值 53.75\%，并以 80.31\% 的 \textsc{Top-5} 命中率略高于 ResNet18 的 80.00\%。这一结果说明，在统一的预训练权重和输入规范下，轻量化结构并未削弱直接迁移的语义覆盖范围。与此同时，ResNet18 以 11.69\,M 参数量和 58.88\,ms 延迟提供了更平衡的总体表现，而 VGG16 虽然具备 51.88\% 的 \textsc{Top-1} 命中率，却付出了 196.27\,ms 的最高时延和 138.36\,M 的最大参数规模。
+
+这种“性能最优”与“时延最优”的分离值得强调。AlexNet 虽仅获得 46.25\% 的 \textsc{Top-1} 命中率，却保持了 30.90\,ms 的最低平均推理时延，说明早期浅层卷积在 CPU 环境下依然拥有明显的实时性优势。相反，MobileNetV2 虽然参数最少，却并非最快模型。这表明轻量化结构在参数存储上的优势，并不自动转化为当前硬件后端上的最低延迟；深度可分离卷积和倒残差模块是否占优，很大程度上依赖算子实现与硬件优化路径，而不是仅由参数量决定。
+
+\begin{table}[t]
+\centering
+\caption{\textbf{总体结果显示，最佳近似语义迁移性能并不等价于最低延迟。} 百分比指标均为近似语义命中率，数值取自 \texttt{results/tables/summary\_by\_model.csv}。}
+\label{tab:overall-results}
+\scriptsize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.1cm} >{\centering\arraybackslash}p{1.6cm} >{\centering\arraybackslash}p{1.6cm} >{\centering\arraybackslash}p{1.7cm} >{\centering\arraybackslash}p{1.6cm} >{\centering\arraybackslash}p{1.6cm}}
+\toprule
+模型 & Top-1 / \% & Top-5 / \% & 置信度间隔 & 延迟 / ms & 参数量 / M \\
+\midrule
+AlexNet & 46.25 & 70.31 & 0.336 & 30.90 & 61.10 \\
+ResNet18 & 52.81 & 80.00 & 0.453 & 58.88 & 11.69 \\
+MobileNetV2 & 53.75 & 80.31 & 0.157 & 85.44 & 3.50 \\
+VGG16 & 51.88 & 77.81 & 0.413 & 196.27 & 138.36 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.95\linewidth]{semantic_hit_rate_grouped.png}
+  \caption{近似语义 \textsc{Top-1}/\textsc{Top-5} 命中率对比。}
+\end{subfigure}
+
+\vspace{0.55em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.92\linewidth]{latency_params_tradeoff.png}
+  \caption{参数量与延迟之间的权衡关系。}
+\end{subfigure}
+\caption{\textbf{直接迁移性能与部署效率并未沿同一方向变化。} (a) 四种模型的近似语义命中率比较表明，MobileNetV2 和 ResNet18 在两项语义指标上整体领先。 (b) 速度与规模散点图进一步显示，AlexNet 在当前 CPU 环境下仍具最低时延，而 MobileNetV2 的轻量化优势主要体现在参数量而非延迟。}
+\label{fig:overall-tradeoff}
+\end{figure}
+
+\FloatBarrier
+
+\subsection*{跨数据集泛化更受语义重叠影响，而非单一模型规模驱动}
+
+分数据集结果揭示出更加清晰的迁移边界。对四种模型而言，STL-10 上的近似语义 \textsc{Top-1} 命中率均高于 Caltech-101：AlexNet 从 43.33\% 提升到 48.00\%，ResNet18 从 49.17\% 提升到 55.00\%，MobileNetV2 从 45.83\% 提升到 58.50\%，VGG16 从 49.17\% 提升到 53.50\%。这说明，在更粗粒度、与 ImageNet 重叠程度更高的目标任务上，直接迁移更容易保留有效的语义判别能力。
+
+图~\ref{fig:dataset-behavior} 进一步展示了这种差异在类别层面的具体体现。Caltech-101 中 airplanes、dalmatian 和 grand\_piano 的平均 \textsc{Top-1} 命中率分别达到 1.000、0.900 和 0.825，表明当目标类别与 ImageNet 中的物体语义和外观先验高度重合时，四个模型都能稳定命中。与之相对，dolphin 与 helicopter 的平均 \textsc{Top-1} 命中率均为 0，cellphone 仅为 0.100；STL-10 中 deer 与 cat 同样明显困难，平均 \textsc{Top-1} 命中率分别只有 0.1375 和 0.2500。由此可见，跨数据集迁移的主要障碍并不是“模型是否足够深”，而是目标类别是否能够被预训练标签空间中的已有语义原型充分覆盖。
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.92\linewidth]{dataset_comparison_panel.png}
+  \caption{两个数据集上的总体迁移表现对比。}
+\end{subfigure}
+
+\vspace{0.8em}
+
+\begin{subfigure}{0.49\linewidth}
+  \centering
+  \includegraphics[width=0.97\linewidth]{class_heatmap_stl10.png}
+  \caption{STL-10 类别热图。}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\linewidth}
+  \centering
+  \includegraphics[width=0.97\linewidth]{class_heatmap_caltech101.png}
+  \caption{Caltech-101 类别热图。}
+\end{subfigure}
+\caption{\textbf{语义重叠越明确，直接迁移越稳定。} (a) STL-10 在四个模型上均表现出高于 Caltech-101 的整体近似语义命中率。 (b,c) 类别热图表明，airplanes、truck 和 grand\_piano 等类别与 ImageNet 的原型更接近，因此更易迁移；dolphin、helicopter 和 deer 则更容易暴露语义映射偏差与背景先验干扰。}
+\label{fig:dataset-behavior}
+\end{figure}
+
+\FloatBarrier
+
+\subsection*{置信度分布与模型一致性揭示了不同的表征偏好}
+
+除了命中率本身，模型对“自己是否正确”的判断也呈现出显著差异。以 Caltech-101 为例，ResNet18 在命中与未命中样本之间表现出最明显的均值分离：其命中样本的平均 \textsc{Top-1} 分数为 0.820，未命中样本为 0.423；对应的平均置信度间隔分别为 0.749 和 0.269。这意味着 ResNet18 在给出正确预测时通常更果断，而在错误样本上也更容易出现置信度下降。相比之下，MobileNetV2 虽然总体命中率最高，但其平均 \textsc{Top-1} 分数和置信度间隔明显偏低，更像是通过扩大候选语义覆盖范围来获得优势，而非依赖非常尖锐的输出分布。
+
+模型间的一致性则进一步反映了结构偏好的差别。整体上，ResNet18 与 VGG16 的 \textsc{Top-1} 一致率最高，为 59.06\%；AlexNet 与 ResNet18 最低，仅为 45.00\%。这种分歧并不只是“谁更准”的差别，而意味着不同模型对局部纹理、全局轮廓和背景上下文的依赖并不相同。图~\ref{fig:confidence-agreement} 中的热图、箱线图与排名图共同表明，ResNet18 在稳健性方面更接近本文的“均衡基线”，而 MobileNetV2 则更像“语义覆盖优先”的轻量方案。
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.305\linewidth]{agreement_heatmap.png}
+  \caption{模型对之间的 \textsc{Top-1} 一致率。}
+\end{subfigure}
+
+\vspace{0.20em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.435\linewidth]{confidence_boxplot.png}
+  \caption{命中与未命中样本的 \textsc{Top-1} 分数分布。}
+\end{subfigure}
+
+\vspace{0.20em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.415\linewidth]{margin_distribution.png}
+  \caption{置信度间隔分布。}
+\end{subfigure}
+
+\vspace{0.20em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.65\linewidth]{model_ranking_lollipop.png}
+  \caption{速度、规模与语义表现的综合排序。}
+\end{subfigure}
+\caption{\textbf{同一组预训练权重在不同架构中会形成不同的置信度与分歧模式。} (a) ResNet18 与 VGG16 的总体一致率最高，而 AlexNet 与 ResNet18 的差异最大。 (b,c) 置信度相关图表显示，ResNet18 对正确样本与错误样本的区分最明显。 (d) 综合排序图进一步说明，没有单个模型同时占据语义、参数量与延迟三项最优。}
+\label{fig:confidence-agreement}
+\end{figure}
+
+\FloatBarrier
+
+\subsection*{代表性案例揭示了成功迁移、先验偏置与细粒度分歧三种典型情形}
+
+图~\ref{fig:main-cases} 展示了本文选择的三类核心案例。对于 Caltech-101 的 grand\_piano 样本（sample 5303），四个模型均在 \textsc{Top-1} 位置给出 grand piano，且分数普遍较高，说明当目标语义与 ImageNet 原型几乎重合时，直接迁移可以表现得非常稳定。相反，在 dolphin 样本（sample 4513）上，四个模型都把图像预测为 killer whale，且前三个模型的 \textsc{Top-1} 分数均超过 0.90。这是典型的“高置信但语义错位”现象，反映出预训练类别先验对海洋哺乳动物外观模式的强主导作用。
+
+第三类案例来自 STL-10 的 dog 样本（sample 1238）。AlexNet 与 VGG16 在 \textsc{Top-1} 位置分别给出 bloodhound 和 black-and-tan coonhound，能够直接命中“dog”语义；ResNet18 与 MobileNetV2 则将 Doberman 和 Rottweiler 置于首位，仅在 \textsc{Top-2} 范围内匹配到目标语义。该样例说明，模型间的分歧并不总是“命中”与“未命中”的二元关系，许多情况下它体现的是细粒度犬种先验与目标粗粒度标签之间的层级错位。
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.56\linewidth]{cases/correct_caltech101_5303.png}
+  \caption{成功迁移：grand\_piano。}
+\end{subfigure}
+
+\vspace{0.25em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.56\linewidth]{cases/errors_caltech101_4513.png}
+  \caption{系统性错误：dolphin。}
+\end{subfigure}
+
+\vspace{0.25em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.56\linewidth]{cases/disagreements_stl10_1238.png}
+  \caption{结构分歧：dog。}
+\end{subfigure}
+\caption{\textbf{代表性案例揭示了直接迁移的三种典型状态。} (a) 在 grand\_piano 样本上，四个模型均在 \textsc{Top-1} 实现语义命中。 (b) dolphin 样本被四个模型稳定误判为 killer whale，说明 ImageNet 先验可能压制目标语义。 (c) dog 样本中，各模型给出不同犬种预测，其中两种预测在 \textsc{Top-1} 命中语义，另两种仅在 \textsc{Top-2} 完成匹配，体现了层级语义上的分歧。}
+\label{fig:main-cases}
+\end{figure}
+
+\FloatBarrier
+
+\section*{讨论}
+
+本文结果表明，在不进行目标数据集微调的前提下，预训练卷积网络仍然可以保留相当程度的语义迁移能力，但这种能力并不由单一指标决定。MobileNetV2 在总体近似语义命中率上领先，说明轻量化设计并不会必然牺牲迁移质量；ResNet18 的稳定置信度与较高一致率则说明，残差结构在“保持表现”和“保持可解释性”之间更接近均衡方案。AlexNet 的结果提醒我们，早期卷积架构虽然语义表现较弱，但在有限硬件资源下仍具现实价值。
+
+一个特别值得解释的现象是，MobileNetV2 具有最小参数量，却没有对应地取得最低延迟。这一现象并不矛盾，因为参数量主要决定存储成本，而实际推理时间还受到算子粒度、内存访问模式与后端实现效率影响。对于 CPU 场景，深度可分离卷积并不一定比传统卷积更占优势，因此“更轻”不等于“更快”。从实验角度看，这也说明部署指标必须在目标硬件上单独测量，不能仅凭模型规模推断。
+
+本文同时揭示出语义映射设计带来的边界。由于 STL-10 与 Caltech-101 的标签空间都不能与 ImageNet 完全对齐，本文采用的是近似语义命中率，而非严格的监督准确率。该指标更适合回答“预训练特征能否提供合理语义候选”这一问题，却不能替代标准分类评测。尤其在 dolphin、helicopter 等类别上，模型输出往往带有明显的类别层级偏置或背景偏置，这些现象既是预训练成功的副产物，也是直接迁移的主要风险。
+
+因此，本文的结论更应被理解为对“预训练特征直接迁移能力”的比较，而不是对目标任务最终上限的判断。后续工作可以在三个方向上继续推进：第一，用更细粒度的同义词词表或 WordNet 层级关系替代当前人工语义映射；第二，扩大采样规模并引入更多 CPU/GPU 基准，以减小测速波动；第三，在相同骨架上加入轻量微调与可解释性可视化，进一步区分“预训练先验不足”和“目标语义本身困难”这两类误差来源。
+
+\section*{方法}
+
+\subsection*{实验流程}
+
+本文实验基于 PyTorch\cite{paszke2019pytorch} 与 \texttt{torchvision} 的官方预训练权重实现。主流程入口为 \texttt{python -m src.main --dataset all --data-root data --out-dir results --seed 42}。完整流程包括数据集加载、按模型权重自带配置进行预处理、四种模型并行推理、\textsc{Top-5} 预测解析、语义关键词匹配、统计表汇总，以及图表和案例页自动导出。
+
+\subsection*{数据集与抽样策略}
+
+STL-10\cite{coates2011analysis} 使用测试集图像，并按默认策略随机抽取 200 张样本，覆盖 airplane、bird、car、cat、deer、dog、horse、monkey、ship 和 truck 共 10 个类别。Caltech-101\cite{fei2006oneshot} 则只保留与 ImageNet 语义重叠较明显的 12 个类别用于主指标计算，包括 airplanes、butterfly、cellphone、dalmatian、dolphin、electric\_guitar、elephant、flamingo、grand\_piano、helicopter、laptop 和 pizza；最终分层抽取 120 张样本。这样做的目的是避免将本就不存在自然映射的类别强行纳入定量比较，从而造成指标解释失真。
+
+\subsection*{模型与预处理设置}
+
+本文比较 AlexNet\cite{krizhevsky2012imagenet}、VGG16\cite{simonyan2014very}、ResNet18\cite{he2016deep} 与 MobileNetV2\cite{sandler2018mobilenetv2} 四种 ImageNet 预训练分类网络。所有模型均直接加载 \texttt{torchvision} 官方权重，并使用权重对象自带的 resize、crop 与 normalize 预处理配置，以保证输入分布与预训练阶段保持一致。四种模型的输入尺寸均为 $3\times224\times224$，其中 MobileNetV2 的 resize 尺寸为 232，其余模型为 256。
+
+\subsection*{近似语义命中率定义}
+
+对于输入图像 $x$，模型 $f_m(x)$ 输出 1000 维 ImageNet 类别概率分布。本文提取其前五个预测类别，记为
+\[
+\mathcal{P}_m(x)=\{p_{m,1},p_{m,2},\ldots,p_{m,5}\}.
+\]
+对于目标数据集标签 $y$，预先定义与之对应的语义关键词集合 $\mathcal{K}(y)$。若存在某个预测类别与该集合匹配，则记首次匹配排名为
+\[
+r_m(x)=\min\{k\in\{1,\ldots,5\}\mid p_{m,k}\in \mathcal{K}(y)\}.
+\]
+据此定义近似语义 \textsc{Top-1} 与 \textsc{Top-5} 命中指标：
+\[
+\mathbb{1}[r_m(x)=1], \qquad \mathbb{1}[r_m(x)\leq 5].
+\]
+这一设计并不试图重建严格监督准确率，而是用于衡量“目标语义是否出现在模型给出的高置信候选中”。
+
+\subsection*{时延测量与统计分析}
+
+所有实验均在 CPU 环境下完成，软件环境为 Python 3.12.3、PyTorch 2.8.0+cpu 与 torchvision 0.23.0+cpu。单图推理延迟采用先预热 20 次、再统计 50 次前向传播均值与标准差的方式测量。主结果表分别来自 \path{summary_by_model.csv} 和 \path{summary_by_model_dataset.csv}；类别级汇总来自 \path{summary_by_class.csv}；模型一致性与置信度统计来自 \path{pairwise_agreement.csv} 与 \path{confidence_by_outcome.csv}；案例分析则由 \path{casebook.csv} 和 \path{predictions_all.csv} 自动生成。
+
+\section*{数据可用性}
+
+本文使用的数据集均来自公开可获取的 STL-10 与 Caltech-101。本文生成的统计表、案例图和主结果图已保存在项目目录下的 \texttt{results/tables/}、\texttt{results/figures/} 与 \texttt{results/figures/cases/} 中；正文与附录中引用的所有图表均直接复用这些产物。
+
+\section*{代码可用性}
+
+实验与可视化代码位于项目目录 \path{src/} 下，其中核心模块包括 \path{main.py}、\path{analysis.py}、\path{evaluator.py}、\path{reporting.py} 和 \path{visualization.py}。使用与本文一致的命令即可复现实验主流程并重新导出表格与图片。
+
+\section*{作者贡献}
+
+高展沛完成了问题定义、实验设计、代码实现、结果分析、图表整理与论文撰写。
+
+\section*{利益冲突}
+
+作者声明不存在任何利益冲突。
+
+\bibliographystyle{naturemag}
+\bibliography{references}
+
+\appsection{单模型结构画像}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.56\linewidth]{infographics/alexnet_infographic.png}
+  \caption{AlexNet。}
+\end{subfigure}
+
+\vspace{0.30em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.56\linewidth]{infographics/vgg16_infographic.png}
+  \caption{VGG16。}
+\end{subfigure}
+
+\vspace{0.30em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.56\linewidth]{infographics/resnet18_infographic.png}
+  \caption{ResNet18。}
+\end{subfigure}
+
+\vspace{0.30em}
+
+\begin{subfigure}{\linewidth}
+  \centering
+  \includegraphics[width=0.56\linewidth]{infographics/mobilenet_v2_infographic.png}
+  \caption{MobileNetV2。}
+\end{subfigure}
+\caption{\textbf{四种模型的结构画像进一步强调了各自的设计哲学。} 这些附录图分别概括了 AlexNet 的大卷积核范式、VGG16 的深层纯卷积堆叠、ResNet18 的残差设计，以及 MobileNetV2 的倒残差与深度可分离卷积结构。}
+\label{fig:appendix-architectures}
+\end{figure}
+
+\appsection{补充案例与案例摘要}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.32\linewidth}
+  \centering
+  \includegraphics[width=0.96\linewidth]{cases/correct_caltech101_2297.png}
+  \caption{补充成功案例：airplanes。}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.32\linewidth}
+  \centering
+  \includegraphics[width=0.96\linewidth]{cases/errors_caltech101_3404.png}
+  \caption{补充错误案例：butterfly。}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.32\linewidth}
+  \centering
+  \includegraphics[width=0.96\linewidth]{cases/disagreements_caltech101_3377.png}
+  \caption{补充分歧案例：butterfly。}
+\end{subfigure}
+\caption{\textbf{补充案例说明，模型错误既可能来自稳定偏置，也可能来自结构间分歧。} 这些图像与主文案例一起，构成对成功迁移、系统误判和细粒度分歧三类情形的扩展说明。}
+\label{fig:appendix-cases}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{案例库摘要表给出了本文挑选案例的定量依据。} 所有内容取自 \texttt{results/tables/casebook.csv}。}
+\label{tab:casebook}
+\scriptsize
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{1.2cm} >{\raggedright\arraybackslash}p{1.5cm} >{\centering\arraybackslash}p{1.2cm} >{\raggedright\arraybackslash}p{1.7cm} >{\centering\arraybackslash}p{1.2cm} X}
+\toprule
+类型 & 数据集 & 样本编号 & 真实标签 & Top-1 命中数 & 说明 \\
+\midrule
+成功 & Caltech101 & 2297 & airplanes & 4/4 & 四模型均实现 \textsc{Top-1} 命中，适合展示成功迁移。 \\
+成功 & Caltech101 & 5303 & grand\_piano & 4/4 & 四模型在高分条件下稳定命中，体现强语义重叠。 \\
+错误 & Caltech101 & 3404 & butterfly & 0/4 & 四模型 \textsc{Top-5} 全部失败，表现为先验偏置与映射偏差。 \\
+错误 & Caltech101 & 4513 & dolphin & 0/4 & 四模型稳定误判为 killer whale，是系统性高置信错误。 \\
+分歧 & Caltech101 & 3377 & butterfly & 0/4 & 四模型给出 4 种不同 \textsc{Top-1} 预测，适合观察结构偏好。 \\
+分歧 & STL10 & 1238 & dog & 2/4 & 不同犬种预测导致命中层级不同，体现粗粒度标签与细粒度先验的错位。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\appsection{扩展定量结果与关键文件索引}
+
+\scriptsize
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.7cm} >{\raggedright\arraybackslash}p{2.25cm} >{\centering\arraybackslash}p{1.0cm} >{\centering\arraybackslash}p{1.35cm} >{\centering\arraybackslash}p{1.35cm} >{\centering\arraybackslash}p{1.35cm} >{\centering\arraybackslash}p{1.35cm}}
+\caption{\textbf{分数据集结果显示，STL-10 整体上比 Caltech-101 更易于直接迁移。} 数据取自 \texttt{results/tables/summary\_by\_model\_dataset.csv}。}
+\label{tab:dataset-results}\\
+\toprule
+数据集 & 模型 & 样本数 & Top-1 / \% & Top-5 / \% & 置信度间隔 & 延迟 / ms \\
+\midrule
+\endfirsthead
+\toprule
+数据集 & 模型 & 样本数 & Top-1 / \% & Top-5 / \% & 置信度间隔 & 延迟 / ms \\
+\midrule
+\endhead
+Caltech-101 & AlexNet & 120 & 43.33 & 59.17 & 0.430 & 30.90 \\
+Caltech-101 & ResNet18 & 120 & 49.17 & 70.00 & 0.505 & 58.88 \\
+Caltech-101 & MobileNetV2 & 120 & 45.83 & 69.17 & 0.198 & 85.44 \\
+Caltech-101 & VGG16 & 120 & 49.17 & 63.33 & 0.464 & 196.27 \\
+STL-10 & AlexNet & 200 & 48.00 & 77.00 & 0.280 & 30.90 \\
+STL-10 & ResNet18 & 200 & 55.00 & 86.00 & 0.422 & 58.88 \\
+STL-10 & MobileNetV2 & 200 & 58.50 & 87.00 & 0.132 & 85.44 \\
+STL-10 & VGG16 & 200 & 53.50 & 86.50 & 0.383 & 196.27 \\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\noindent
+\textbf{关键文件说明。} 本文主文与附录中的全部数值分别来自
+\path{summary_by_model.csv}、
+\path{summary_by_model_dataset.csv}、
+\path{summary_by_class.csv}、
+\path{pairwise_agreement.csv}、
+\path{confidence_by_outcome.csv}、
+\path{casebook.csv}
+与
+\path{predictions_all.csv}。
+
+\end{document}
