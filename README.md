@@ -1,5 +1,8 @@
 # torchvision 预训练图像分类作业
 
+## 作业要求
+从torchvision 获取预训练好的图像分类模型，例如 AlexNet,VGG，打印出网络结构。读入几张示例图像，利用预训练好的模型进行图像分类。
+
 ## 项目简介
 
 本项目基于 `torchvision` 的 ImageNet 预训练模型，比较 `AlexNet`、`VGG16`、`ResNet18`、`MobileNetV2` 在 `STL10` 与 `Caltech101` 上的直接迁移表现。仓库已经保留一份可直接查看的正式结果，包括统计表、主图、案例图、结构图、Markdown 报告和 PDF 论文。

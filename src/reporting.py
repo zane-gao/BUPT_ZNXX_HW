@@ -337,6 +337,7 @@ def generate_report(
         "semantic_hit_rate_grouped",
         "latency_params_tradeoff",
         "dataset_comparison_panel",
+        "dataset_sample_montage",
         "agreement_heatmap",
         "confidence_boxplot",
         "margin_distribution",

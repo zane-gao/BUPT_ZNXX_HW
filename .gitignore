@@ -18,6 +18,7 @@ docs/paper.fls
 docs/paper.log
 docs/paper.out
 docs/paper.xdv
+docs/paper.toc
 
 # Extra infographic variants and review logs
 results/figures/infographics/*_review_log.json
@@ -28,3 +29,5 @@ results/figures/infographics/*_v2_v1.png
 # OS files
 Thumbs.db
 .DS_Store
+
+PLAN.md

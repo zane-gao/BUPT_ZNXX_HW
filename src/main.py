@@ -24,7 +24,7 @@ from .evaluator import build_casebook, build_latency_rank_map, evaluate_dataset
 from .models import benchmark_model, load_models, resolve_device
 from .reporting import generate_report
 from .utils import dump_json, ensure_dir, set_seed
-from .visualization import save_case_figures, save_model_infographics, save_scientific_figures
+from .visualization import save_case_figures, save_dataset_sample_montage, save_model_infographics, save_scientific_figures
 
 
 def parse_args() -> argparse.Namespace:
@@ -175,6 +175,12 @@ def main() -> None:
         summary_by_class=analysis_outputs.summary_by_class,
         pairwise_agreement=analysis_outputs.pairwise_agreement,
         figure_dir=output_dirs["figures"],
+        figure_dpi=args.figure_dpi,
+    )
+    figure_paths["dataset_sample_montage"] = save_dataset_sample_montage(
+        dataset_bundles=dataset_bundles,
+        dataset_images=dataset_images,
+        output_path=output_dirs["figures"] / "dataset_sample_montage_v2.png",
         figure_dpi=args.figure_dpi,
     )
     case_paths = save_case_figures(

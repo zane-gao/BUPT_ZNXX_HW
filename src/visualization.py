@@ -16,7 +16,14 @@ from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Rectangl
 from matplotlib.ticker import PercentFormatter
 
 from .constants import DATASET_COLORS, MODEL_ARCHITECTURES, MODEL_COLORS, MODEL_DISPLAY_ORDER, PAPER_THEME
+from .data import DatasetBundle
 from .utils import ensure_dir
+
+
+DATASET_SAMPLE_MONTAGE_SPECS = {
+    "stl10": ("STL-10 测试集样例", ("airplane", "dog", "truck", "deer", "ship", "cat")),
+    "caltech101": ("Caltech-101 重叠子集样例", ("airplanes", "grand_piano", "dolphin", "helicopter", "butterfly", "pizza")),
+}
 
 
 def _get_plt(interactive: bool = False):
@@ -151,6 +158,95 @@ def _top5_dataframe(sample_row: pd.Series) -> pd.DataFrame:
 
 def _outcome_label(sample_row: pd.Series) -> str:
     return "Top-1 命中" if int(sample_row["semantic_top1_hit"]) == 1 else "Top-1 未命中"
+
+
+def _group_selected_images_by_label(
+    dataset_images: Dict[tuple[str, int], tuple[object, str]],
+    dataset_name: str,
+) -> Dict[str, List[object]]:
+    grouped: Dict[str, List[object]] = {}
+    for (current_dataset, _), (image, gt_label) in dataset_images.items():
+        if current_dataset != dataset_name:
+            continue
+        grouped.setdefault(gt_label, []).append(image)
+    return grouped
+
+
+def _resolve_sample_image(
+    bundle: DatasetBundle,
+    label_name: str,
+    selected_images_by_label: Dict[str, List[object]],
+):
+    selected_candidates = selected_images_by_label.get(label_name)
+    if selected_candidates:
+        return selected_candidates[0]
+
+    for sample_index in range(len(bundle.dataset)):
+        image, target = bundle.dataset[sample_index]
+        if bundle.label_from_target(int(target)) == label_name:
+            return image
+    return None
+
+
+def save_dataset_sample_montage(
+    dataset_bundles: Dict[str, DatasetBundle],
+    dataset_images: Dict[tuple[str, int], tuple[object, str]],
+    output_path: Path,
+    figure_dpi: int = 220,
+) -> Path:
+    configure_paper_theme(figure_dpi)
+    plt = _get_plt(interactive=False)
+    panels: List[tuple[str, List[tuple[object, str]]]] = []
+
+    for dataset_name, (panel_title, labels) in DATASET_SAMPLE_MONTAGE_SPECS.items():
+        bundle = dataset_bundles.get(dataset_name)
+        if bundle is None:
+            continue
+        selected_images_by_label = _group_selected_images_by_label(dataset_images, dataset_name)
+        panel_samples: List[tuple[object, str]] = []
+        for label_name in labels:
+            image = _resolve_sample_image(bundle, label_name, selected_images_by_label)
+            if image is not None:
+                panel_samples.append((image, label_name))
+        if panel_samples:
+            panels.append((panel_title, panel_samples))
+
+    if not panels:
+        raise RuntimeError("未找到可用于绘制数据集样例拼图的图像。")
+
+    fig = plt.figure(figsize=(7.2 * len(panels), 6.2))
+    fig.patch.set_facecolor("#F3F7FB")
+    fig.suptitle("STL-10 与 Caltech-101 代表性样例", fontsize=17, fontweight="bold", y=0.975)
+
+    outer = fig.add_gridspec(1, len(panels), left=0.035, right=0.985, top=0.89, bottom=0.06, wspace=0.08)
+    for panel_index, (panel_title, panel_samples) in enumerate(panels):
+        panel_axis = fig.add_subplot(outer[0, panel_index])
+        panel_axis.axis("off")
+        _apply_card(fig, panel_axis, pad=0.012, fc="#FFFFFF", ec="#D8E1EB")
+        inner = outer[0, panel_index].subgridspec(3, 3, height_ratios=[0.20, 1.0, 1.0], hspace=0.22, wspace=0.08)
+        title_axis = fig.add_subplot(inner[0, :])
+        title_axis.axis("off")
+        title_axis.text(0.03, 0.82, panel_title, ha="left", va="top", fontsize=14, fontweight="bold", color="#0F172A")
+        title_axis.text(0.03, 0.28, "2×3 类别样例", ha="left", va="top", fontsize=9.6, color="#64748B")
+
+        for sample_index in range(6):
+            axis = fig.add_subplot(inner[1 + sample_index // 3, sample_index % 3])
+            axis.set_facecolor("#F8FAFC")
+            axis.set_xticks([])
+            axis.set_yticks([])
+            for spine in axis.spines.values():
+                spine.set_visible(False)
+
+            if sample_index >= len(panel_samples):
+                axis.text(0.5, 0.5, "N/A", ha="center", va="center", fontsize=11, color="#94A3B8")
+                continue
+
+            image, label_name = panel_samples[sample_index]
+            axis.imshow(image)
+            axis.set_title(label_name.replace("_", " "), fontsize=10.2, fontweight="bold", color="#0F172A", pad=4)
+
+    _save_figure(fig, output_path)
+    return output_path
 
 
 def save_scientific_figures(
