@@ -19,6 +19,7 @@ docs/paper.log
 docs/paper.out
 docs/paper.xdv
 docs/paper.toc
+docs/handover.md
 
 # Extra infographic variants and review logs
 results/figures/infographics/*_review_log.json
