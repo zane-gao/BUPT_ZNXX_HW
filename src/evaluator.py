@@ -215,7 +215,8 @@ def build_casebook(results_df: pd.DataFrame, case_per_type: int = 2) -> pd.DataF
         elif case_type == "disagreements":
             note = f"四模型给出 {int(row['unique_top1'])} 种不同 Top-1 预测，体现结构偏好差异。"
         else:
-            note = f"四模型均未实现稳定命中，自动标签：{'、'.join(error_tags)}。"
+            tag_text = "、".join(error_tags) if error_tags else "语义映射偏差"
+            note = f"四模型均未实现稳定命中，主要误差线索为：{tag_text}。"
 
         selected_rows.append(
             {

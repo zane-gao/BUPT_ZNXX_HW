@@ -269,6 +269,7 @@ def save_scientific_figures(
     output_paths["margin_distribution"] = _plot_margin_distribution(results_df, figure_dir)
     output_paths["model_ranking_lollipop"] = _plot_model_ranking_lollipop(summary_by_model, figure_dir)
     output_paths["dataset_comparison_panel"] = _plot_dataset_comparison_panel(summary_by_model_dataset, figure_dir)
+    output_paths["model_system_pipeline"] = _plot_model_system_pipeline(figure_dir)
 
     for dataset_name in sorted(summary_by_class["dataset"].unique().tolist()):
         path = _plot_class_heatmap(summary_by_class, dataset_name, figure_dir)
@@ -276,6 +277,61 @@ def save_scientific_figures(
             output_paths[f"class_heatmap_{dataset_name}"] = path
 
     return output_paths
+
+
+def _plot_model_system_pipeline(figure_dir: Path) -> Path:
+    plt = _get_plt(interactive=False)
+    fig, ax = plt.subplots(figsize=(15.4, 4.8))
+    fig.patch.set_facecolor("#F3F7FB")
+    ax.axis("off")
+    ax.set_xlim(0.0, 1.0)
+    ax.set_ylim(0.0, 1.0)
+
+    _panel_box(ax, 0.02, 0.08, 0.96, 0.84, fc="#FFFFFF", ec="#D9E2EC", lw=1.2, radius=0.025)
+    ax.add_patch(Rectangle((0.03, 0.88), 0.94, 0.012, color="#0F172A", lw=0))
+    ax.text(0.05, 0.84, "跨数据集语义迁移评测与解释分析总流程", fontsize=18, fontweight="bold", color="#0F172A", ha="left", va="top")
+    ax.text(0.05, 0.78, "从数据输入、预训练骨干推理到语义匹配、案例挖掘、可解释性与扩展研究的完整链路。", fontsize=10.6, color="#64748B", ha="left", va="top")
+
+    steps = [
+        ("数据集", "STL-10 / Caltech-101", "#E0F2FE"),
+        ("预处理", "resize · crop · normalize", "#DCFCE7"),
+        ("预训练骨干", "AlexNet / VGG16 / ResNet18 / MobileNetV2", "#FEF3C7"),
+        ("语义匹配", "Top-k predictions → keyword mapping", "#FDE2E4"),
+        ("统计评测", "Top-1 / Top-5 · gap · class difficulty", "#EDE9FE"),
+        ("案例分析", "correct / errors / disagreements", "#FCE7F3"),
+        ("解释与拓展", "Grad-CAM · feature maps · SE-ResNet18", "#E2E8F0"),
+    ]
+
+    start_x = 0.05
+    box_y = 0.42
+    box_h = 0.22
+    gap = 0.015
+    widths = [0.10, 0.11, 0.18, 0.14, 0.14, 0.13, 0.17]
+    for idx, ((title, body, face_color), width) in enumerate(zip(steps, widths)):
+        x = start_x + sum(widths[:idx]) + gap * idx
+        _panel_box(ax, x, box_y, width, box_h, fc=face_color, ec="#CBD5E1", lw=1.0, radius=0.016)
+        ax.text(x + 0.012, box_y + box_h - 0.03, title, fontsize=10.8, fontweight="bold", color="#0F172A", ha="left", va="top")
+        ax.text(x + 0.012, box_y + 0.055, _wrap_text(body, 19), fontsize=8.8, color="#334155", ha="left", va="bottom")
+        if idx < len(steps) - 1:
+            arrow_start = x + width
+            arrow_end = arrow_start + gap - 0.004
+            ax.add_patch(
+                FancyArrowPatch(
+                    (arrow_start, box_y + box_h * 0.52),
+                    (arrow_end, box_y + box_h * 0.52),
+                    arrowstyle="-|>",
+                    mutation_scale=12,
+                    lw=1.1,
+                    color="#64748B",
+                )
+            )
+
+    ax.text(0.05, 0.24, "核心输出：summary tables、主结果图、错误案例页、Grad-CAM / 特征图、注意力增强残差扩展实验。", fontsize=9.4, color="#475569", ha="left", va="center")
+    ax.text(0.05, 0.16, "其中主 benchmark 保持四模型固定协议，新增解释性实验与 SE-ResNet18 受控扩展均单独导出。", fontsize=9.4, color="#475569", ha="left", va="center")
+
+    output_path = figure_dir / "model_system_pipeline.png"
+    _save_figure(fig, output_path)
+    return output_path
 
 
 def _plot_semantic_hit_rate_grouped(summary_by_model_dataset: pd.DataFrame, figure_dir: Path) -> Path:
@@ -780,7 +836,7 @@ def _plot_case_page(image, gt_label: str, sample_df: pd.DataFrame, case_row, out
         title_axis.text(
             0.01,
             0.25,
-            f"自动标签：{case_row.error_tags}",
+            f"误差线索：{case_row.error_tags}",
             ha="left",
             va="top",
             fontsize=11,
@@ -816,7 +872,6 @@ def _plot_case_page(image, gt_label: str, sample_df: pd.DataFrame, case_row, out
         axis.tick_params(axis="y", labelsize=8)
         axis.tick_params(axis="x", labelsize=8)
 
-    fig.suptitle("科研风案例页：原图、Top-5 预测与置信度对照", fontsize=16, fontweight="bold", y=0.98)
     _save_figure(fig, output_path)
 
 
@@ -1170,10 +1225,10 @@ def _plot_model_infographic(profile, profile_row, output_path: Path) -> None:
     _panel_box(ax, 0.015, 0.02, 0.97, 0.96, fc="#FFFFFF", ec="#D9E2EC", lw=1.2, radius=0.025)
     ax.add_patch(Rectangle((0.02, 0.965), 0.96, 0.008, color=color, lw=0))
 
-    ax.text(0.04, 0.945, f"{profile_row.model_display_name} / Poster Architecture Card", fontsize=20, fontweight="bold", color="#111827", ha="left", va="top")
+    ax.text(0.04, 0.945, f"{profile_row.model_display_name} 结构画像", fontsize=20, fontweight="bold", color="#111827", ha="left", va="top")
     ax.text(0.04, 0.905, f"{profile.family} · Input {profile.input_resolution} · Weight {profile_row.weights_name}", fontsize=12.2, color="#475569", ha="left", va="top")
     ax.text(0.04, 0.86, _wrap_text(profile.takeaway, 58), fontsize=12.4, color="#0F172A", ha="left", va="top", fontweight="bold")
-    ax.text(0.04, 0.81, "海报级结构卡片：只保留主干流、关键算子、核心指标和部署定位。", fontsize=9.0, color="#64748B", ha="left", va="top")
+    ax.text(0.04, 0.81, "聚焦主干结构流、关键算子、核心指标与部署定位，用于支撑正文中的结构机理分析。", fontsize=9.0, color="#64748B", ha="left", va="top")
 
     metrics = [
         ("Params", f"{profile_row.params_m:.2f} M"),
@@ -1189,7 +1244,7 @@ def _plot_model_infographic(profile, profile_row, output_path: Path) -> None:
 
     structure_x, structure_y, structure_w, structure_h = 0.04, 0.36, 0.91, 0.28
     _panel_box(ax, structure_x, structure_y, structure_w, structure_h, fc="#FBFCFE", ec=border_color, lw=1.0, radius=0.02)
-    ax.text(structure_x + 0.015, structure_y + structure_h - 0.022, "Backbone Flow / 主干结构流", fontsize=13.5, fontweight="bold", color="#111827", ha="left", va="top")
+    ax.text(structure_x + 0.015, structure_y + structure_h - 0.022, "主干结构流", fontsize=13.5, fontweight="bold", color="#111827", ha="left", va="top")
     ax.text(structure_x + 0.015, structure_y + structure_h - 0.070, "从输入到分类头的关键 stage 与尺度变化，保留必要结构语义，不堆砌长文本。", fontsize=9.0, color="#64748B", ha="left", va="top")
     stage_gap = 0.012
     stage_count = len(profile.stages)
@@ -1217,18 +1272,18 @@ def _plot_model_infographic(profile, profile_row, output_path: Path) -> None:
 
     _panel_box(ax, 0.04, 0.08, 0.43, 0.20, fc=accent_fill, ec=border_color, lw=1.0, radius=0.02)
     _panel_box(ax, 0.51, 0.08, 0.44, 0.20, fc="#FFFFFF", ec=border_color, lw=1.0, radius=0.02)
-    ax.text(0.055, 0.255, "Design Notes / 设计摘要", fontsize=12.5, fontweight="bold", color="#111827", ha="left", va="top")
+    ax.text(0.055, 0.255, "设计摘要", fontsize=12.5, fontweight="bold", color="#111827", ha="left", va="top")
     ax.text(0.055, 0.215, _wrap_text(profile.backbone_summary, 41), fontsize=9.2, color="#243446", ha="left", va="top")
     ax.text(0.055, 0.155, _wrap_text(profile.classifier_summary, 41), fontsize=9.2, color="#243446", ha="left", va="top")
     ax.text(0.055, 0.103, "关键词：" + " · ".join(profile.keywords), fontsize=8.5, color="#475569", ha="left", va="bottom")
 
-    ax.text(0.525, 0.255, "Strengths / Risks / Best Use", fontsize=12.5, fontweight="bold", color="#111827", ha="left", va="top")
+    ax.text(0.525, 0.255, "优势、局限与适用场景", fontsize=12.5, fontweight="bold", color="#111827", ha="left", va="top")
     cursor_y = 0.215
-    ax.text(0.525, cursor_y, "Strengths", fontsize=9.8, fontweight="bold", color=color, ha="left", va="top")
+    ax.text(0.525, cursor_y, "优势", fontsize=9.8, fontweight="bold", color=color, ha="left", va="top")
     cursor_y = _draw_bullets(ax, list(profile.strengths[:1]), 0.64, cursor_y, 34, 0.024, 8.0, "#243446")
-    ax.text(0.525, cursor_y - 0.004, "Risks", fontsize=9.8, fontweight="bold", color=color, ha="left", va="top")
+    ax.text(0.525, cursor_y - 0.004, "局限", fontsize=9.8, fontweight="bold", color=color, ha="left", va="top")
     _draw_bullets(ax, list(profile.limitations[:1]), 0.64, cursor_y - 0.004, 34, 0.024, 8.0, "#243446")
-    ax.text(0.525, 0.105, f"Best use: {profile.best_for}", fontsize=8.6, color="#334155", ha="left", va="bottom")
+    ax.text(0.525, 0.105, f"适用场景：{profile.best_for}", fontsize=8.6, color="#334155", ha="left", va="bottom")
 
     _save_figure(fig, output_path)
 
@@ -1257,8 +1312,8 @@ def _plot_architecture_comparison(summary_by_model: pd.DataFrame, model_profile:
 
     _panel_box(ax, 0.015, 0.02, 0.97, 0.96, fc="#FFFFFF", ec="#D9E2EC", lw=1.2, radius=0.025)
     ax.add_patch(Rectangle((0.02, 0.965), 0.96, 0.008, color="#0F172A", lw=0))
-    ax.text(0.04, 0.945, "四种预训练分类网络学术海报风对照图", fontsize=21, fontweight="bold", color="#111827", ha="left", va="top")
-    ax.text(0.04, 0.902, "每行展示一个模型的结构缩略流、定位和关键指标；底部统一总结 trade-off。", fontsize=11.0, color="#475569", ha="left", va="top")
+    ax.text(0.04, 0.945, "四种预训练分类网络的结构与性能对照图", fontsize=21, fontweight="bold", color="#111827", ha="left", va="top")
+    ax.text(0.04, 0.902, "每行展示一个模型的结构缩略流、定位和关键指标；底部统一总结速度、规模与语义迁移表现。", fontsize=11.0, color="#475569", ha="left", va="top")
 
     lane_top = [0.79, 0.64, 0.49, 0.34]
     lane_h = 0.115
@@ -1291,14 +1346,14 @@ def _plot_architecture_comparison(summary_by_model: pd.DataFrame, model_profile:
                 ax.add_patch(FancyArrowPatch((stage_x + box_w, stage_y + stage_h * 0.50), (stage_x + box_w + stage_gap - 0.002, stage_y + stage_h * 0.50), arrowstyle="-|>", mutation_scale=9, lw=0.9, color="#64748B"))
 
         _panel_box(ax, metrics_x, lane_y + 0.012, metrics_w, lane_h - 0.024, fc="#FFFFFF", ec=_lighten_color(color, 0.50), lw=1.0, radius=0.016)
-        ax.text(metrics_x + 0.012, lane_y + lane_h - 0.025, "Metrics", fontsize=8.5, fontweight="bold", color="#64748B", ha="left", va="top")
+        ax.text(metrics_x + 0.012, lane_y + lane_h - 0.025, "关键指标", fontsize=8.5, fontweight="bold", color="#64748B", ha="left", va="top")
         ax.text(metrics_x + 0.012, lane_y + lane_h - 0.055, f"Params {row.params_m:.2f} M", fontsize=8.6, color="#111827", ha="left", va="top", fontweight="bold")
         ax.text(metrics_x + 0.012, lane_y + lane_h - 0.080, f"Latency {row.latency_ms:.2f} ms", fontsize=8.3, color="#334155", ha="left", va="top")
         ax.text(metrics_x + 0.125, lane_y + lane_h - 0.055, f"Top-1 {_format_rate(row.semantic_top1_hit_rate)}", fontsize=8.6, color="#111827", ha="left", va="top", fontweight="bold")
         ax.text(metrics_x + 0.125, lane_y + lane_h - 0.080, f"Top-5 {_format_rate(row.semantic_top5_hit_rate)}", fontsize=8.3, color="#334155", ha="left", va="top")
 
     _panel_box(ax, 0.03, 0.08, 0.92, 0.18, fc="#FBFCFE", ec="#D9E2EC", lw=1.0, radius=0.02)
-    ax.text(0.05, 0.235, "Trade-off Lens / 轻量、速度、语义表现", fontsize=13.5, fontweight="bold", color="#111827", ha="left", va="top")
+    ax.text(0.05, 0.235, "综合权衡：轻量、速度与语义表现", fontsize=13.5, fontweight="bold", color="#111827", ha="left", va="top")
     summary_cards = [
         ("最快", fastest, "#EEF6FF"),
         ("最轻", lightest, "#F0FDF4"),
@@ -1336,7 +1391,7 @@ def build_demo_figure(
     title_axis.text(
         0.01,
         0.75,
-        f"多模型科研风展示面板 | {dataset_name.upper()} | sample_id={sample_id} | GT={gt_label}",
+        f"多模型预测对照 | {dataset_name.upper()} | sample_id={sample_id} | GT={gt_label}",
         fontsize=16,
         fontweight="bold",
         ha="left",

@@ -24,10 +24,10 @@
 
 | model_display_name | family | params_m | latency_ms | input_resolution | keywords |
 | --- | --- | --- | --- | --- | --- |
-| AlexNet | Classic CNN | 61.10 | 30.90 | 3×224×224 | 经典卷积 / 大卷积核 / 全连接头 / 教学基线 |
-| VGG16 | Deep Plain CNN | 138.36 | 196.27 | 3×224×224 | 深层卷积 / 3×3 堆叠 / 参数量大 / 纯卷积骨干 |
-| ResNet18 | Residual Network | 11.69 | 58.88 | 3×224×224 | 残差连接 / 平衡基线 / 中等规模 / 稳定泛化 |
-| MobileNetV2 | Mobile CNN | 3.50 | 85.44 | 3×224×224 | 轻量化 / 倒残差 / 深度可分离卷积 / 移动端友好 |
+| AlexNet | Classic CNN | 61.10 | 47.90 | 3×224×224 | 经典卷积 / 大卷积核 / 全连接头 / 教学基线 |
+| VGG16 | Deep Plain CNN | 138.36 | 244.40 | 3×224×224 | 深层卷积 / 3×3 堆叠 / 参数量大 / 纯卷积骨干 |
+| ResNet18 | Residual Network | 11.69 | 61.42 | 3×224×224 | 残差连接 / 平衡基线 / 中等规模 / 稳定泛化 |
+| MobileNetV2 | Mobile CNN | 3.50 | 65.42 | 3×224×224 | 轻量化 / 倒残差 / 深度可分离卷积 / 移动端友好 |
 
 #### 2.1.2 模型网络学术海报风结构图
 
@@ -100,23 +100,23 @@
 
 | model_display_name | semantic_top1_hit_rate | semantic_top5_hit_rate | mean_top1_score | mean_confidence_gap | latency_ms | params_m | latency_rank | params_rank | semantic_rank |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AlexNet | 46.25% | 70.31% | 0.464 | 0.336 | 30.897 | 61.101 | 1 | 3 | 4 |
-| ResNet18 | 52.81% | 80.00% | 0.582 | 0.453 | 58.876 | 11.690 | 2 | 2 | 2 |
-| MobileNetV2 | 53.75% | 80.31% | 0.222 | 0.157 | 85.439 | 3.505 | 3 | 1 | 1 |
-| VGG16 | 51.88% | 77.81% | 0.553 | 0.413 | 196.267 | 138.358 | 4 | 4 | 3 |
+| AlexNet | 46.25% | 70.31% | 0.464 | 0.336 | 47.900 | 61.101 | 1 | 3 | 4 |
+| ResNet18 | 52.81% | 80.00% | 0.582 | 0.453 | 61.422 | 11.690 | 2 | 2 | 2 |
+| MobileNetV2 | 53.75% | 80.31% | 0.222 | 0.157 | 65.417 | 3.505 | 3 | 1 | 1 |
+| VGG16 | 51.88% | 77.81% | 0.553 | 0.413 | 244.396 | 138.358 | 4 | 4 | 3 |
 
 #### 3.3.2 分数据集结果表
 
 | dataset | model_display_name | num_samples | semantic_top1_hit_rate | semantic_top5_hit_rate | mean_top1_score | mean_confidence_gap | latency_ms | params_m |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| caltech101 | AlexNet | 120 | 43.33% | 59.17% | 0.533 | 0.430 | 30.897 | 61.101 |
-| caltech101 | ResNet18 | 120 | 49.17% | 70.00% | 0.618 | 0.505 | 58.876 | 11.690 |
-| caltech101 | MobileNetV2 | 120 | 45.83% | 69.17% | 0.250 | 0.198 | 85.439 | 3.505 |
-| caltech101 | VGG16 | 120 | 49.17% | 63.33% | 0.588 | 0.464 | 196.267 | 138.358 |
-| stl10 | AlexNet | 200 | 48.00% | 77.00% | 0.422 | 0.280 | 30.897 | 61.101 |
-| stl10 | ResNet18 | 200 | 55.00% | 86.00% | 0.561 | 0.422 | 58.876 | 11.690 |
-| stl10 | MobileNetV2 | 200 | 58.50% | 87.00% | 0.205 | 0.132 | 85.439 | 3.505 |
-| stl10 | VGG16 | 200 | 53.50% | 86.50% | 0.533 | 0.383 | 196.267 | 138.358 |
+| caltech101 | AlexNet | 120 | 43.33% | 59.17% | 0.533 | 0.430 | 47.900 | 61.101 |
+| caltech101 | ResNet18 | 120 | 49.17% | 70.00% | 0.618 | 0.505 | 61.422 | 11.690 |
+| caltech101 | MobileNetV2 | 120 | 45.83% | 69.17% | 0.250 | 0.198 | 65.417 | 3.505 |
+| caltech101 | VGG16 | 120 | 49.17% | 63.33% | 0.588 | 0.464 | 244.396 | 138.358 |
+| stl10 | AlexNet | 200 | 48.00% | 77.00% | 0.422 | 0.280 | 47.900 | 61.101 |
+| stl10 | ResNet18 | 200 | 55.00% | 86.00% | 0.561 | 0.422 | 61.422 | 11.690 |
+| stl10 | MobileNetV2 | 200 | 58.50% | 87.00% | 0.205 | 0.132 | 65.417 | 3.505 |
+| stl10 | VGG16 | 200 | 53.50% | 86.50% | 0.533 | 0.383 | 244.396 | 138.358 |
 
 #### 3.3.3 学术海报风主图展示
 
@@ -125,6 +125,8 @@
 ![latency_params_tradeoff](../results/figures/latency_params_tradeoff.png)
 
 ![dataset_comparison_panel](../results/figures/dataset_comparison_panel.png)
+
+![dataset_sample_montage](../results/figures/dataset_sample_montage_v2.png)
 
 ![agreement_heatmap](../results/figures/agreement_heatmap.png)
 
@@ -176,8 +178,8 @@
 | correct | caltech101 | 5303 | grand_piano | 4 | 1 |  | 共有 4/4 个模型实现 Top-1 语义命中。 |
 | disagreements | caltech101 | 3377 | butterfly | 0 | 4 |  | 四模型给出 4 种不同 Top-1 预测，体现结构偏好差异。 |
 | disagreements | stl10 | 1238 | dog | 2 | 4 |  | 四模型给出 4 种不同 Top-1 预测，体现结构偏好差异。 |
-| errors | caltech101 | 3404 | butterfly | 0 | 1 | ImageNet 偏置、语义映射偏差 | 四模型均未实现稳定命中，自动标签：ImageNet 偏置、语义映射偏差。 |
-| errors | caltech101 | 4513 | dolphin | 0 | 1 | ImageNet 偏置、语义映射偏差 | 四模型均未实现稳定命中，自动标签：ImageNet 偏置、语义映射偏差。 |
+| errors | caltech101 | 3404 | butterfly | 0 | 1 | ImageNet 偏置、语义映射偏差 | 四模型均未实现稳定命中，主要误差线索为：ImageNet 偏置、语义映射偏差。 |
+| errors | caltech101 | 4513 | dolphin | 0 | 1 | ImageNet 偏置、语义映射偏差 | 四模型均未实现稳定命中，主要误差线索为：ImageNet 偏置、语义映射偏差。 |
 
 ## 6 改进思路
 

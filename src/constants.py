@@ -113,6 +113,7 @@ MODEL_COLORS = {
     "VGG16": "#F58518",
     "ResNet18": "#54A24B",
     "MobileNetV2": "#B279A2",
+    "SE-ResNet18": "#E45756",
 }
 
 DATASET_COLORS = {
